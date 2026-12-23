@@ -50,6 +50,21 @@ jobs:
       - run: cmake -S . -B build
       - run: cmake --build build --parallel
 
+      - name: Verify install layout with upstream SWD tool
+        run: |
+          PYTHONPATH=tools/re python - <<'PY'
+          from pathlib import Path
+          import mcuflash as m
+          data = Path('build/install.bin').read_bytes()
+          errors = m.check_install(data)
+          if errors:
+              raise SystemExit(errors)
+          assert m.STAGE0_BASE == 0x0800C800
+          assert m.STAGE0_BASE + len(data) <= 0x0807D000
+          assert m.check_install(data[:-1])
+          PY
+          cd build
+          sha256sum install.bin app.bin > SHA256SUMS
       - name: Save firmware for offline verification
         uses: actions/upload-artifact@v4
         with:
@@ -57,5 +72,6 @@ jobs:
           path: |
             build/install.bin
             build/app.bin
+            build/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
